@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>読谷村 くらし情報</title>
+
+<!-- Firebase SDK -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey:            "AIzaSyDNdtr1D4GhzQ7aWoBlAFYkTGLioPlk4io",
+    authDomain:        "yomitan-facility-status.firebaseapp.com",
+    databaseURL:       "https://yomitan-facility-status-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId:         "yomitan-facility-status",
+    storageBucket:     "yomitan-facility-status.firebasestorage.app",
+    messagingSenderId: "518782906626",
+    appId:             "1:518782906626:web:46d3da5ec985eb6e97121b"
+  };
+
+  const db = getDatabase(initializeApp(firebaseConfig));
+
+  /* ── ステータス描画 ── */
+  function renderBadge(id, d) {
+    const dot   = document.getElementById("dot-"   + id);
+    const name  = document.getElementById("name-"  + id);
+    const label = document.getElementById("label-" + id);
+    if (!dot) return;
+
+    const status = d?.status ?? "open";
+
+    if (status === "open") {
+      dot.className   = "sdot run";
+      label.textContent = "稼働中";
+      label.className = "slabel ok";
+
+    } else if (status === "notice") {
+      dot.className   = "sdot notice";
+      label.textContent = d.notice_period
+        ? "停止予告：" + d.notice_period
+        : "停止予告あり";
+      label.className = "slabel warn";
+
+    } else {
+      dot.className   = "sdot stop";
+      let txt = "停止中";
+      if (d.period) txt += "　" + d.period;
+      else if (d.reopen_mode === "undecided") txt += "　再開未定";
+      label.textContent = txt;
+      label.className   = "slabel ng";
+    }
+  }
+
+  /* ── Firebase をリアルタイム購読 ── */
+  ["kusaki", "conveni"].forEach(id => {
+    onValue(ref(db, "services/" + id), snap => {
+      renderBadge(id, snap.val());
+    });
+  });
+
+  /* LIFF の openUrl を window 経由で呼べるようにしておく */
+  window._firebase_loaded = true;
+</script>
+
+<!-- LIFF SDK -->
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --green:       #3BA898;
+  --green-dark:  #2E7A70;
+  --green-light: #E1F5EE;
+  --text:        #1a1a1a;
+  --text-sub:    #666;
+  --border:      #e0e8e6;
+  --bg:          #f2f5f4;
+  --bg-card:     #ffffff;
+  --radius:      14px;
+  --radius-sm:   10px;
+}
+
+html, body {
+  min-height: 100%;
+  font-family: -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ── ヘッダー ── */
+.header {
+  background: var(--green);
+  padding: 14px 16px 16px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.header-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 12px;
+}
+.header-logo {
+  width: 30px; height: 30px;
+  background: #fff;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; color: var(--green);
+  flex-shrink: 0;
+}
+.header-title { color: #fff; font-size: 16px; font-weight: 700; }
+.header-sub   { color: rgba(255,255,255,.7); font-size: 10px; margin-top: 1px; }
+
+/* ── 稼働状況エリア ── */
+.status-area {
+  background: rgba(0,0,0,.13);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+}
+.status-area-title {
+  font-size: 9px; font-weight: 600;
+  color: rgba(255,255,255,.7);
+  letter-spacing: .06em;
+  margin-bottom: 6px;
+}
+.status-badges { display: flex; gap: 8px; }
+
+.sbadge {
+  display: flex; align-items: center; gap: 6px;
+  background: rgba(255,255,255,.15);
+  border-radius: 20px;
+  padding: 5px 10px 5px 7px;
+  cursor: pointer;
+  transition: background .15s;
+  flex: 1; min-width: 0;
+}
+.sbadge:active { background: rgba(255,255,255,.28); }
+
+.sdot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+}
+.sdot.run    { background: #4ade80; }
+.sdot.stop   { background: #f87171; animation: pulse-stop 1.2s ease-in-out infinite; }
+.sdot.notice { background: #fbbf24; }
+.sdot.load   { background: rgba(255,255,255,.4); animation: pulse-load 1.4s ease-in-out infinite; }
+@keyframes pulse-stop { 0%,100%{opacity:1} 50%{opacity:.3} }
+@keyframes pulse-load { 0%,100%{opacity:1} 50%{opacity:.25} }
+
+.sinfo { flex: 1; min-width: 0; }
+.sname {
+  font-size: 10px; font-weight: 600; color: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.slabel { font-size: 9px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slabel.ok   { color: #86efac; }
+.slabel.warn { color: #fde68a; }
+.slabel.ng   { color: #fca5a5; }
+.slabel.loading { color: rgba(255,255,255,.5); }
+.sarr { font-size: 11px; color: rgba(255,255,255,.5); flex-shrink: 0; }
+
+/* ── コンテンツ ── */
+.content {
+  padding: 14px 12px 32px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+
+/* ── セクション ── */
+.section {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  border: 0.5px solid var(--border);
+  overflow: hidden;
+}
+.section-header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 11px 14px 10px;
+  border-bottom: 0.5px solid var(--border);
+}
+.section-icon {
+  width: 30px; height: 30px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; flex-shrink: 0;
+}
+.icon-bus    { background: #DBEAFE; }
+.icon-trash  { background: #DCFCE7; }
+.icon-family { background: #FEF3C7; }
+
+.section-title { font-size: 13px; font-weight: 700; color: var(--text); }
+.section-sub   { font-size: 10px; color: var(--text-sub); margin-top: 1px; }
+
+/* ── メニューアイテム ── */
+.menu-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 13px 14px;
+  border-bottom: 0.5px solid var(--border);
+  cursor: pointer; transition: background .12s;
+}
+.menu-item:last-child { border-bottom: none; }
+.menu-item:active { background: var(--green-light); }
+
+.item-icon  { font-size: 22px; width: 36px; text-align: center; flex-shrink: 0; }
+.item-texts { flex: 1; min-width: 0; }
+.item-title { font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.3; }
+.item-desc  { font-size: 11px; color: var(--text-sub); margin-top: 2px; line-height: 1.3; }
+.item-badge {
+  font-size: 9px; font-weight: 600;
+  padding: 2px 7px; border-radius: 20px; flex-shrink: 0;
+}
+.be { background: #E6F1FB; color: #185FA5; }
+.ba { background: #E1F5EE; color: #0F6E56; }
+.bl { background: #F1EFE8; color: #5F5E5A; }
+.item-arrow { color: #ccc; font-size: 14px; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-row">
+    <div class="header-logo">よ</div>
+    <div>
+      <div class="header-title">くらし情報</div>
+      <div class="header-sub">読谷村役場</div>
+    </div>
+  </div>
+
+  <!-- 稼働状況バッジ（Firebaseリアルタイム） -->
+  <div class="status-area">
+    <div class="status-area-title">サービス稼働状況　リアルタイム更新</div>
+    <div class="status-badges">
+
+      <div class="sbadge" onclick="openUrl('https://yomitan-facility-status.web.app/#kusaki')">
+        <div class="sdot load" id="dot-kusaki"></div>
+        <div class="sinfo">
+          <div class="sname" id="name-kusaki">草木資源化施設</div>
+          <div class="slabel loading" id="label-kusaki">確認中…</div>
+        </div>
+        <span class="sarr">›</span>
+      </div>
+
+      <div class="sbadge" onclick="openUrl('https://yomitan-facility-status.web.app/#conveni')">
+        <div class="sdot load" id="dot-conveni"></div>
+        <div class="sinfo">
+          <div class="sname" id="name-conveni">コンビニ交付</div>
+          <div class="slabel loading" id="label-conveni">確認中…</div>
+        </div>
+        <span class="sarr">›</span>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- コンテンツ -->
+<div class="content">
+
+  <!-- 移動・交通 -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-icon icon-bus">🚌</div>
+      <div>
+        <div class="section-title">移動・交通</div>
+        <div class="section-sub">バス・施設予約</div>
+      </div>
+    </div>
+    <div class="menu-item" onclick="openUrl('https://yomitan-bus.example.com')">
+      <span class="item-icon">🕐</span>
+      <div class="item-texts">
+        <div class="item-title">鳳バス時刻表</div>
+        <div class="item-desc">バス停・出発時刻をすぐ確認</div>
+      </div>
+      <span class="item-badge be">PWA</span>
+      <span class="item-arrow">›</span>
+    </div>
+    <div class="menu-item" onclick="openUrl('https://yomitan-bus-route.example.com')">
+      <span class="item-icon">🗺️</span>
+      <div class="item-texts">
+        <div class="item-title">バスルートマップ</div>
+        <div class="item-desc">路線図・停留所の位置を確認</div>
+      </div>
+      <span class="item-badge bl">マップ</span>
+      <span class="item-arrow">›</span>
+    </div>
+    <div class="menu-item" onclick="sendMsg('公共施設予約')">
+      <span class="item-icon">🏛️</span>
+      <div class="item-texts">
+        <div class="item-title">公共施設予約</div>
+        <div class="item-desc">体育館・公民館などの予約</div>
+      </div>
+      <span class="item-badge ba">予約</span>
+      <span class="item-arrow">›</span>
+    </div>
+  </div>
+
+  <!-- ごみ・リサイクル -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-icon icon-trash">🗑️</div>
+      <div>
+        <div class="section-title">ごみ・リサイクル</div>
+        <div class="section-sub">収集日・分別・申請</div>
+      </div>
+    </div>
+    <div class="menu-item" onclick="sendMsg('収集日カレンダー')">
+      <span class="item-icon">📅</span>
+      <div class="item-texts">
+        <div class="item-title">収集日カレンダー</div>
+        <div class="item-desc">地区別のごみ収集スケジュール</div>
+      </div>
+      <span class="item-badge bl">案内</span>
+      <span class="item-arrow">›</span>
+    </div>
+    <div class="menu-item" onclick="sendMsg('ごみ種別検索')">
+      <span class="item-icon">🔍</span>
+      <div class="item-texts">
+        <div class="item-title">ごみ種別検索</div>
+        <div class="item-desc">品目を入力して分別方法を確認</div>
+      </div>
+      <span class="item-badge bl">検索</span>
+      <span class="item-arrow">›</span>
+    </div>
+    <div class="menu-item" onclick="sendMsg('粗大ごみ申請')">
+      <span class="item-icon">📦</span>
+      <div class="item-texts">
+        <div class="item-title">粗大ごみ申請</div>
+        <div class="item-desc">粗大ごみの収集を申し込む</div>
+      </div>
+      <span class="item-badge ba">申請</span>
+      <span class="item-arrow">›</span>
+    </div>
+  </div>
+
+  <!-- 子ども・健康・図書館 -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-icon icon-family">👨‍👩‍👧</div>
+      <div>
+        <div class="section-title">子ども・健康・図書館</div>
+        <div class="section-sub">子育て・医療・学び</div>
+      </div>
+    </div>
+    <div class="menu-item" onclick="openUrl('https://tekuteku.example.com')">
+      <span class="item-icon">👶</span>
+      <div class="item-texts">
+        <div class="item-title">デジタルこども手帳「てくてく」</div>
+        <div class="item-desc">予防接種・成長記録を管理</div>
+      </div>
+      <span class="item-badge be">アプリ</span>
+      <span class="item-arrow">›</span>
+    </div>
+    <div class="menu-item" onclick="sendMsg('健診・予防接種')">
+      <span class="item-icon">💉</span>
+      <div class="item-texts">
+        <div class="item-title">健診・予防接種</div>
+        <div class="item-desc">集団健診・各種予防接種の予約</div>
+      </div>
+      <span class="item-badge ba">予約</span>
+      <span class="item-arrow">›</span>
+    </div>
+    <div class="menu-item" onclick="sendMsg('図書館・電子書籍')">
+      <span class="item-icon">📚</span>
+      <div class="item-texts">
+        <div class="item-title">図書館・電子書籍</div>
+        <div class="item-desc">蔵書検索・電子書籍の利用</div>
+      </div>
+      <span class="item-badge bl">案内</span>
+      <span class="item-arrow">›</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const LIFF_ID = "YOUR_LIFF_ID_HERE";
+
+/*
+  バッジタップ時の遷移先URL。
+  index.html を GitHub Pages 等にデプロイしたURLに変更してください。
+  例: "https://yomitan-village.github.io/facility-status/"
+*/
+const STATUS_PAGE_URL = "https://yomitan-facility-status.web.app/";
+
+let liffReady = false;
+
+liff.init({ liffId: LIFF_ID })
+  .then(() => { liffReady = true; })
+  .catch(e  => { liffReady = true; console.warn("LIFF dev mode:", e); });
+
+function openUrl(url) {
+  if (liffReady && liff.isInClient()) {
+    liff.openUrl(url);
+  } else {
+    window.open(url, "_blank");
+  }
+}
+
+function sendMsg(text) {
+  if (!liffReady) { alert("初期化中です。しばらくお待ちください。"); return; }
+  if (liff.isInClient()) {
+    liff.sendMessages([{ type: "text", text }])
+      .then(() => liff.closeWindow())
+      .catch(e  => console.error(e));
+  } else {
+    alert("【開発確認】送信: " + text);
+  }
+}
+</script>
+</body>
+</html>
